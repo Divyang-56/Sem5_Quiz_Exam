@@ -49,37 +49,79 @@
         .option { display: flex; align-items: center; margin-bottom: 9px; font-size: 15px; }
         .option input { margin-right: 10px; transform: scale(1.35); }
         .hidden { display: none !important; }
-        .match-row {
-            display: flex; justify-content: space-between; align-items: center;
-            margin-bottom: 12px; gap: 8px; background: #fff; padding: 8px; border-radius: 5px;
+        .match-choices-box {
+            background: #eef5ff; border: 1px solid #b8d4ff; padding: 12px;
+            border-radius: 6px; margin-bottom: 14px; font-size: 14px; line-height: 1.6;
         }
-        .match-row span { flex: 1.2; font-size: 14px; font-weight: bold; }
-        .match-row select { flex: 1; padding: 8px; border-radius: 5px; font-size: 14px; border: 1px solid #aaa; }
+        .match-choices-box b { display: block; margin-bottom: 6px; color: #004085; }
+        .match-row {
+            display: flex; flex-direction: column; gap: 8px;
+            background: #fff; padding: 10px; border-radius: 5px;
+        }
+        .match-row .match-label { font-size: 14px; font-weight: bold; }
+        .match-radios {
+            display: flex; gap: 12px; flex-wrap: wrap; align-items: center;
+        }
+        .match-radios label {
+            display: flex; align-items: center; gap: 5px; font-size: 15px;
+            font-weight: bold; background: #f1f1f1; padding: 6px 12px; border-radius: 5px;
+            cursor: pointer;
+        }
+        .match-radios input { transform: scale(1.3); margin: 0; }
         .header-info { font-size: 13px; color: #555; text-align: center; margin-bottom: 14px; font-weight: bold; }
+        .progress { text-align: center; font-size: 14px; margin-bottom: 12px; color: #444; font-weight: bold; }
+        .toast-msg {
+            text-align: center; font-size: 14px; color: #856404;
+            background: #fff3cd; padding: 8px; border-radius: 5px; margin-bottom: 10px;
+            display: none;
+        }
         #security-lock {
-            position: fixed; inset: 0; background: rgba(180, 0, 0, 0.96); color: #fff;
+            position: fixed; inset: 0; background: rgba(160, 0, 0, 0.98); color: #fff;
             z-index: 10000; display: none; flex-direction: column;
             align-items: center; justify-content: center; text-align: center; padding: 25px;
         }
         #security-lock h2 { color: #fff; }
-        #security-lock button {
-            padding: 14px 28px; font-size: 16px; font-weight: bold; border: none;
-            border-radius: 6px; margin-top: 20px; background: #fff; color: #b00000;
-            cursor: pointer;
+        #security-lock p { font-size: 16px; line-height: 1.5; max-width: 450px; }
+        #confirm-modal {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.75); color: #222;
+            z-index: 9998; display: none; align-items: center; justify-content: center;
+            padding: 20px;
         }
-        .progress { text-align: center; font-size: 14px; margin-bottom: 12px; color: #444; font-weight: bold; }
+        .confirm-box {
+            background: #fff; border-radius: 10px; padding: 20px; max-width: 420px; width: 100%;
+            text-align: center; box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+        }
+        .confirm-box h3 { margin-top: 0; color: #b00000; }
+        .confirm-btn-row { display: flex; gap: 10px; margin-top: 15px; }
+        .confirm-btn-row button {
+            flex: 1; padding: 12px; border: none; border-radius: 6px; font-size: 15px;
+            font-weight: bold; cursor: pointer;
+        }
+        .btn-confirm-yes { background: #dc3545; color: #fff; }
+        .btn-confirm-no { background: #e2e3e5; color: #222; }
     </style>
 </head>
 <body oncontextmenu="return false;" ondragstart="return false;">
 
 <div class="watermark" id="watermark">EXAM LOCKED</div>
 
-<!-- SECURITY LOCK OVERLAY -->
+<!-- PERMANENT AUTO-SUBMIT LOCK OVERLAY -->
 <div id="security-lock">
-    <h2>⚠️ SECURITY ALERT</h2>
-    <p id="lock-reason">Screen switch, split-screen, या background activity detect हुई है।</p>
-    <p>यह violation record कर लिया गया है।</p>
-    <button onclick="resumeExam()">मैं वापस परीक्षा पर आ रहा हूँ (Resume)</button>
+    <h2>⛔ EXAM AUTO-SUBMITTED</h2>
+    <p id="lock-reason">Security violation detected. Your exam is being submitted and locked immediately.</p>
+    <p>Multiple attempts or re-entry are not permitted. Please wait for invigilator instructions.</p>
+</div>
+
+<!-- IN-PAGE SUBMIT CONFIRM MODAL (No native confirm popup) -->
+<div id="confirm-modal">
+    <div class="confirm-box">
+        <h3>Final Submit Confirmation</h3>
+        <p>Are you sure you want to submit your final exam? You cannot change your answers or re-enter after submission.</p>
+        <div class="confirm-btn-row">
+            <button class="btn-confirm-no" onclick="closeConfirmModal()">Cancel</button>
+            <button class="btn-confirm-yes" onclick="confirmFinalSubmit()">Yes, Submit Final Exam</button>
+        </div>
+    </div>
 </div>
 
 <!-- PROFILE SCREEN -->
@@ -87,11 +129,11 @@
     <h2>Student Profiling</h2>
     <div class="input-group">
         <label>Student Name:</label>
-        <input type="text" id="studentName" placeholder="Type full name" autocomplete="off">
+        <input type="text" id="studentName" placeholder="Enter full name" autocomplete="off">
     </div>
     <div class="input-group">
         <label>Roll Number:</label>
-        <input type="text" id="rollNo" placeholder="Type roll no." autocomplete="off">
+        <input type="text" id="rollNo" placeholder="Enter roll number" autocomplete="off">
     </div>
     <div class="input-group">
         <label>Semester:</label>
@@ -111,16 +153,18 @@
 <div class="container hidden" id="quiz-screen">
     <div class="header-info" id="headerInfo"></div>
     <div class="progress" id="progressInfo"></div>
+    <div class="toast-msg" id="toastMsg"></div>
 
     <!-- SECTION 1: MCQ -->
     <div id="section-mcq" class="section">
-        <h3>Section 1: MCQ (10 Marks)</h3>
+        <h3>Section 1: Multiple Choice Questions (10 Marks)</h3>
         <div id="mcq-container"></div>
     </div>
 
     <!-- SECTION 2: MATCH -->
     <div id="section-match" class="section hidden">
         <h3>Section 2: Match the Following (5 Marks)</h3>
+        <div class="match-choices-box" id="matchChoicesBox"></div>
         <div id="match-container"></div>
     </div>
 
@@ -138,149 +182,184 @@
 <div class="container hidden" id="submit-screen">
     <h2>✅ Exam Submitted</h2>
     <p style="text-align:center; color:green; font-weight:bold; font-size:17px;">
-        आपके उत्तर सफलतापूर्वक दर्ज हो गए हैं।
+        Your responses have been recorded successfully.
     </p>
-    <p style="text-align:center;">कृपया शांत बैठे रहें। इनविजिलेटर के निर्देश का पालन करें।</p>
+    <p style="text-align:center;">Please remain seated and wait for invigilator instructions.</p>
 </div>
 
 <script>
 // ================= CONFIG =================
 const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxio0wlBZnBeVlLGtvZeN1hSGlbaE2XngptP51oaw4X0gqfLdtxnU-9rbJR3dkXY7ElvA/exec";
 
-// ================= ANTI-CHEAT WEB LAYER =================
+// ================= ANTI-CHEAT STATE =================
 let examActive = false;
+let isSubmitting = false;
 let violations = 0;
+let violationReasons = [];
+let enteredFullscreen = false;
 
+const fullscreenSupported = !!(
+    document.documentElement.requestFullscreen ||
+    document.documentElement.webkitRequestFullscreen
+);
+
+// Prevent copy/paste/context menu
 document.addEventListener('copy', e => e.preventDefault());
 document.addEventListener('cut', e => e.preventDefault());
 document.addEventListener('paste', e => e.preventDefault());
 document.addEventListener('selectstart', e => e.preventDefault());
 
+// Restricted keys -> immediate auto-submit
 document.addEventListener('keydown', function(e) {
     if (['F12','PrintScreen'].includes(e.key) ||
         (e.ctrlKey && ['c','v','p','s','u'].includes(e.key.toLowerCase())) ||
         (e.ctrlKey && e.shiftKey && ['i','j','c'].includes(e.key.toLowerCase()))) {
         e.preventDefault();
-        if (examActive) triggerViolation("Restricted key press detect हुआ।");
+        if (examActive) autoSubmitForViolation("Restricted key press detected.");
     }
 });
 
+// Screen toggle / tab switch / app background -> immediate auto-submit
 document.addEventListener('visibilitychange', () => {
     if (examActive && document.hidden) {
-        triggerViolation("Screen switch / App switch detect हुआ।");
+        autoSubmitForViolation("Screen switch / Tab switch / App background detected.");
     }
 });
 
+// Leaving exam window / notification shade / app switch
 window.addEventListener('blur', () => {
-    if (examActive) {
-        setTimeout(() => {
-            if (examActive && !document.hasFocus()) {
-                triggerViolation("Exam window से बाहर जाना detect हुआ।");
-            }
-        }, 300);
-    }
+    if (!examActive || isSubmitting) return;
+    setTimeout(() => {
+        if (examActive && !document.hasFocus() && !document.hidden) {
+            autoSubmitForViolation("Window focus lost / left exam window.");
+        }
+    }, 250);
 });
 
+// Split-screen / multi-window detection
+let resizeTimer = null;
 window.addEventListener('resize', () => {
-    if (!examActive) return;
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    if ((w < 420 && h < 450) || (h < 380 && w < 800)) {
-        triggerViolation("Split-screen / multi-window detect हुआ।");
-    }
+    if (!examActive || isSubmitting) return;
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        if ((w < 420 && h < 450) || (h < 380 && w < 800)) {
+            autoSubmitForViolation("Split-screen / multi-window detected.");
+        }
+    }, 250);
 });
 
+// Fullscreen exit detection (Android/Desktop; iOS doesn't support document fullscreen)
+function checkFullscreenExit() {
+    if (!examActive || !enteredFullscreen || !fullscreenSupported) return;
+    const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+    if (!fsEl) {
+        autoSubmitForViolation("Fullscreen mode exited.");
+    }
+}
+document.addEventListener('fullscreenchange', checkFullscreenExit);
+document.addEventListener('webkitfullscreenchange', checkFullscreenExit);
+
+// Back button block + auto-submit
 window.addEventListener('popstate', () => {
     if (examActive) {
         history.pushState(null, '', location.href);
-        triggerViolation("Back button / navigation block किया गया।");
+        autoSubmitForViolation("Back button / navigation attempt detected.");
     }
 });
 
-function triggerViolation(reason) {
-    violations++;
-    document.getElementById('lock-reason').innerText = reason + " (Violations: " + violations + ")";
-    document.getElementById('security-lock').style.display = 'flex';
-    document.body.style.overflow = 'hidden';
-}
-
-function resumeExam() {
-    document.getElementById('security-lock').style.display = 'none';
-    document.body.style.overflow = 'auto';
-    requestFullscreenLock();
-}
+// Page reload / close attempt
+window.addEventListener('pagehide', () => {
+    if (examActive && !isSubmitting) {
+        autoSubmitForViolation("Page close / reload attempt detected.");
+    }
+});
 
 function requestFullscreenLock() {
+    if (!fullscreenSupported) return;
     const elem = document.documentElement;
-    if (elem.requestFullscreen) elem.requestFullscreen().catch(() => {});
-    else if (elem.webkitRequestFullscreen) elem.webkitRequestFullscreen();
+    try {
+        const p = elem.requestFullscreen ? elem.requestFullscreen() : elem.webkitRequestFullscreen();
+        if (p && p.then) {
+            p.then(() => { enteredFullscreen = true; }).catch(() => {});
+        } else {
+            enteredFullscreen = true;
+        }
+    } catch (err) {}
 }
 
 // ================= QUESTION BANK (SET A & SET B) =================
-// No Barley Water. Mix of Beverage (TSS/Fruit content) & Thermal Processing.
+// 100% English. Mix of Beverage Standards & Thermal Processing. No Barley Water.
 const db = {
     SetA: {
         mcq: [
-            // 5 Beverage
-            { q: "FSSAI के अनुसार Lime/Lemon Ready-to-Serve (RTS) beverage में fruit juice content न्यूनतम कितना होना चाहिए?", o: ["5.0%", "10.0%", "15.0%", "20.0%"], a: 0 },
-            { q: "Fruit Squash में न्यूनतम Total Soluble Solids (TSS) कितना होना चाहिए?", o: ["30%", "40%", "55%", "65%"], a: 1 },
-            { q: "Mango Nectar में न्यूनतम fruit juice/pulp content (m/m) कितना आवश्यक है?", o: ["10%", "20%", "30%", "40%"], a: 1 },
-            { q: "Fruit Crush के लिए न्यूनतम TSS (%) कितना निर्धारित है?", o: ["40%", "50%", "55%", "65%"], a: 2 },
-            { q: "Cordial में न्यूनतम TSS और fruit juice/puree content क्रमशः कितना होता है?", o: ["30% TSS, 25% fruit", "40% TSS, 20% fruit", "55% TSS, 25% fruit", "65% TSS, 10% fruit"], a: 0 },
-            // 5 Thermal Processing
-            { q: "Blanching में आमतौर पर कौन-सा heat-resistant enzyme adequacy indicator माना जाता है?", o: ["Amylase", "Peroxidase", "Protease", "Lipase"], a: 1 },
-            { q: "Sterilization की 12D concept मुख्य रूप से किसके spores के लिए लागू होती है?", o: ["Salmonella", "E. coli", "Clostridium botulinum", "Listeria"], a: 2 },
-            { q: "D-value किस तापमान पर microbial population को कितना कम करने का समय है?", o: ["50% (0.3 log)", "90% (1 log)", "99% (2 log)", "99.9% (3 log)"], a: 1 },
-            { q: "Z-value वह तापमान वृद्धि है जिससे D-value कितने गुना कम हो जाता है?", o: ["2 गुना", "5 गुना", "10 गुना", "100 गुना"], a: 2 },
-            { q: "Canning में F0 value का reference temperature सामान्यतः कितना होता है?", o: ["100°C", "110°C", "121.1°C", "135°C"], a: 2 }
+            { q: "As per FSSAI standards, what is the minimum fruit juice content required in Lime/Lemon Ready-to-Serve (RTS) beverage?", o: ["5.0%", "10.0%", "15.0%", "20.0%"], a: 0 },
+            { q: "What is the minimum Total Soluble Solids (TSS) required for Fruit Squash?", o: ["30%", "40%", "55%", "65%"], a: 1 },
+            { q: "What is the minimum fruit juice/pulp content (m/m) required in Mango Nectar?", o: ["10%", "20%", "30%", "40%"], a: 1 },
+            { q: "What is the minimum prescribed TSS (%) for Fruit Crush?", o: ["40%", "50%", "55%", "65%"], a: 2 },
+            { q: "What are the minimum TSS and fruit juice/puree content respectively required for Fruit Cordial?", o: ["30% TSS, 25% fruit", "40% TSS, 20% fruit", "55% TSS, 25% fruit", "65% TSS, 10% fruit"], a: 0 },
+            { q: "Which heat-resistant enzyme is commonly used as an adequacy indicator for blanching?", o: ["Amylase", "Peroxidase", "Protease", "Lipase"], a: 1 },
+            { q: "The 12D concept in thermal sterilization is primarily applied to the spores of which microorganism?", o: ["Salmonella", "E. coli", "Clostridium botulinum", "Listeria"], a: 2 },
+            { q: "D-value is the time required at a given temperature to reduce the microbial population by:", o: ["50% (0.3 log)", "90% (1 log)", "99% (2 log)", "99.9% (3 log)"], a: 1 },
+            { q: "Z-value is the temperature increase required to reduce the D-value by a factor of:", o: ["2", "5", "10", "100"], a: 2 },
+            { q: "In canning, the reference temperature used for calculating F0 value is generally:", o: ["100°C", "110°C", "121.1°C", "135°C"], a: 2 }
+        ],
+        matchChoices: [
+            "A. Lowest temperature killing in 10 min",
+            "B. 40% TSS",
+            "C. 90% (1 log) reduction time",
+            "D. 40% Fruit Content",
+            "E. 55% TSS"
         ],
         match: [
-            // 3 Beverage + 2 Thermal
-            { left: "Squash", answer: "40% TSS" },
-            { left: "Crush", answer: "55% TSS" },
-            { left: "Orange Nectar", answer: "40% Fruit Content" },
-            { left: "D-value", answer: "90% (1 log) reduction time" },
-            { left: "Thermal Death Point (TDP)", answer: "Lowest temp killing in 10 min" }
+            { left: "Squash", answer: "B" },
+            { left: "Crush", answer: "E" },
+            { left: "Orange Nectar", answer: "D" },
+            { left: "D-value", answer: "C" },
+            { left: "Thermal Death Point (TDP)", answer: "A" }
         ],
         tf: [
-            // 2 Beverage + 3 Thermal
-            { q: "All other Fruit Beverages/Drinks (except Lime/Lemon RTS) में कम से कम 10.0% fruit juice content होना चाहिए।", a: true },
-            { q: "Fruit Syrup/Fruit Sharbat में न्यूनतम 65% TSS और 25% fruit juice/puree होना चाहिए।", a: true },
-            { q: "Blanching मुख्य रूप से enzymes को inactivate करने के लिए किया जाता है, sterilization के लिए नहीं।", a: true },
-            { q: "Pasteurization में सभी bacterial spores पूरी तरह नष्ट हो जाते हैं।", a: false },
-            { q: "Z-value वह तापमान वृद्धि है जिससे D-value 10 गुना कम हो जाती है।", a: true }
+            { q: "All other Fruit Beverages/Drinks (except Lime/Lemon RTS) must contain a minimum of 10.0% fruit juice content.", a: true },
+            { q: "Fruit Syrup/Fruit Sharbat must contain a minimum of 65% TSS and 25% fruit juice/puree.", a: true },
+            { q: "Blanching is mainly done to inactivate enzymes and is not a sterilization process.", a: true },
+            { q: "Pasteurization completely destroys all bacterial spores.", a: false },
+            { q: "A Z-value represents the temperature increase required to reduce the D-value by a factor of 10.", a: true }
         ]
     },
     SetB: {
         mcq: [
-            // 5 Beverage
-            { q: "Lime/Lemon को छोड़कर अन्य Ready-to-Serve Fruit Beverages/Drinks में न्यूनतम fruit juice content कितना होता है?", o: ["5.0%", "10.0%", "15.0%", "25.0%"], a: 1 },
-            { q: "Fruit Syrup / Fruit Sharbat में न्यूनतम TSS (%) कितना होना चाहिए?", o: ["40%", "55%", "65%", "75%"], a: 2 },
-            { q: "Pineapple Nectar में न्यूनतम fruit content (%) कितना होता है?", o: ["10%", "20%", "30%", "40%"], a: 3 },
-            { q: "Guava Nectar के लिए न्यूनतम fruit content (%) कितना आवश्यक है?", o: ["10%", "20%", "40%", "50%"], a: 1 },
-            { q: "Fruit Jam / Jelly में सामान्यतः न्यूनतम TSS (%) कितना रखा जाता है?", o: ["45%", "55%", "65%", "75%"], a: 2 },
-            // 5 Thermal Processing
-            { q: "Blanching water में enzymatic browning रोकने के लिए अक्सर कौन-सा chemical/agent प्रयोग होता है?", o: ["Sodium benzoate", "Ascorbic acid / Sulfites", "Potassium nitrate", "Calcium carbonate"], a: 1 },
-            { q: "HTST pasteurization का मानक तापमान और समय क्या है?", o: ["63°C for 30 min", "72°C for 15 sec", "100°C for 5 min", "121°C for 15 min"], a: 1 },
-            { q: "LTLT (Holder) pasteurization का मानक तापमान और समय क्या है?", o: ["63°C for 30 min", "72°C for 15 sec", "90°C for 1 min", "121°C for 15 min"], a: 0 },
-            { q: "Thermal Death Time (TDT) curve में क्या प्लॉट किया जाता है?", o: ["Time vs Temperature", "Log D-value vs Temperature", "Log time vs Temperature", "F-value vs pH"], a: 2 },
-            { q: "Commercial sterilization प्राप्त करने के लिए आमतौर पर कौन-सा उपकरण/process प्रयोग होता है?", o: ["Open pan boiling", "Retort / Autoclave under pressure", "Solar drying", "Chilling"], a: 1 }
+            { q: "Except Lime/Lemon RTS, what is the minimum fruit juice content required in all other Ready-to-Serve Fruit Beverages/Drinks?", o: ["5.0%", "10.0%", "15.0%", "25.0%"], a: 1 },
+            { q: "What is the minimum TSS (%) required for Fruit Syrup / Fruit Sharbat?", o: ["40%", "55%", "65%", "75%"], a: 2 },
+            { q: "What is the minimum fruit content (%) required in Pineapple Nectar?", o: ["10%", "20%", "30%", "40%"], a: 3 },
+            { q: "What is the minimum fruit content (%) required for Guava Nectar?", o: ["10%", "20%", "40%", "50%"], a: 1 },
+            { q: "What is the standard minimum TSS (%) for Fruit Jam / Fruit Jelly?", o: ["45%", "55%", "65%", "75%"], a: 2 },
+            { q: "Which chemical/agent is often used in blanching water to prevent enzymatic browning?", o: ["Sodium benzoate", "Ascorbic acid / Sulfites", "Potassium nitrate", "Calcium carbonate"], a: 1 },
+            { q: "What is the standard temperature and time for HTST pasteurization?", o: ["63°C for 30 min", "72°C for 15 sec", "100°C for 5 min", "121°C for 15 min"], a: 1 },
+            { q: "What is the standard temperature and time for LTLT (Holder) pasteurization?", o: ["63°C for 30 min", "72°C for 15 sec", "90°C for 1 min", "121°C for 15 min"], a: 0 },
+            { q: "What is plotted on a Thermal Death Time (TDT) curve?", o: ["Time vs Temperature", "Log D-value vs Temperature", "Log time vs Temperature", "F-value vs pH"], a: 2 },
+            { q: "Which equipment/process is commonly used to achieve commercial sterilization in canning?", o: ["Open pan boiling", "Retort / Autoclave under pressure", "Solar drying", "Chilling"], a: 1 }
+        ],
+        matchChoices: [
+            "A. 20% Fruit Content",
+            "B. Temperature change for 10-fold D-value change",
+            "C. 30% TSS",
+            "D. Clostridium botulinum spores",
+            "E. 65% TSS"
         ],
         match: [
-            // 3 Beverage + 2 Thermal
-            { left: "Cordial", answer: "30% TSS" },
-            { left: "Fruit Syrup / Sharbat", answer: "65% TSS" },
-            { left: "Grapefruit Nectar", answer: "20% Fruit Content" },
-            { left: "Z-value", answer: "Temp for 10-fold D-value change" },
-            { left: "12D Concept", answer: "Clostridium botulinum spores" }
+            { left: "Cordial", answer: "C" },
+            { left: "Fruit Syrup / Sharbat", answer: "E" },
+            { left: "Grapefruit Nectar", answer: "A" },
+            { left: "Z-value", answer: "B" },
+            { left: "12D Concept", answer: "D" }
         ],
         tf: [
-            // 2 Beverage + 3 Thermal
-            { q: "Cordial एक clear product होता है जो cellular matter से मुक्त होता है और इसमें न्यूनतम 25% fruit juice/puree होता है।", a: true },
-            { q: "Fruit Drink/RTS में 90% container water capacity भरना अनिवार्य नहीं है।", a: false },
-            { q: "Autoclaving moist heat under pressure का उपयोग करता है।", a: true },
-            { q: "Blanching एक sterilization process है जो spores को नष्ट करता है।", a: false },
-            { q: "Peroxidase enzyme अक्सर blanching की adequacy check करने के लिए इस्तेमाल होता है।", a: true }
+            { q: "Cordial is a clear product free from cellular matter and contains a minimum of 25% fruit juice/puree.", a: true },
+            { q: "Fruit Drink/RTS is not required to occupy at least 90% of the container water capacity.", a: false },
+            { q: "Autoclaving uses moist heat under pressure.", a: true },
+            { q: "Blanching is a sterilization process that destroys bacterial spores.", a: false },
+            { q: "Peroxidase enzyme is often used to check the adequacy of blanching.", a: true }
         ]
     }
 };
@@ -290,7 +369,7 @@ let currentSet = null;
 let studentData = {};
 let currentSection = 0; // 0=MCQ, 1=Match, 2=TF
 const sections = ['section-mcq', 'section-match', 'section-tf'];
-const sectionNames = ['MCQ', 'Match the Following', 'True/False'];
+const sectionNames = ['Multiple Choice Questions', 'Match the Following', 'True / False'];
 
 function checkAlreadyAttempted(roll) {
     const key = 'attempted_' + roll.toLowerCase();
@@ -298,8 +377,8 @@ function checkAlreadyAttempted(roll) {
         document.body.innerHTML = `
         <div style="text-align:center; padding:40px; font-family:Arial;">
             <h2 style="color:#b00000;">❌ Access Denied</h2>
-            <p>Roll Number <b>${roll}</b> ने पहले ही परीक्षा Submit कर दी है।</p>
-            <p>दोबारा परीक्षा देने की अनुमति नहीं है।</p>
+            <p>Roll Number <b>${roll}</b> has already submitted the exam.</p>
+            <p>Multiple attempts are not permitted.</p>
         </div>`;
         return true;
     }
@@ -312,7 +391,7 @@ function startExam() {
     const batch = document.getElementById('studentBatch').value;
 
     if (!name || !roll) {
-        alert("कृपया Name और Roll Number दोनों भरें।");
+        showToast("Please enter both Student Name and Roll Number.");
         return;
     }
     if (checkAlreadyAttempted(roll)) return;
@@ -321,11 +400,9 @@ function startExam() {
     currentSet = db[batch];
     examActive = true;
 
-    // Watermark
     document.getElementById('watermark').innerText = `${name} | ${roll} | ${batch}`;
     document.getElementById('headerInfo').innerText = `Name: ${name} | Roll: ${roll} | ${batch}`;
 
-    // Fullscreen & history trap
     requestFullscreenLock();
     history.pushState(null, '', location.href);
 
@@ -336,6 +413,13 @@ function startExam() {
     loadMatch();
     loadTF();
     showSection(0);
+}
+
+function showToast(msg) {
+    const el = document.getElementById('toastMsg');
+    el.innerText = msg;
+    el.style.display = 'block';
+    setTimeout(() => { el.style.display = 'none'; }, 2500);
 }
 
 function loadMCQ() {
@@ -351,18 +435,20 @@ function loadMCQ() {
 }
 
 function loadMatch() {
-    const choices = currentSet.match.map(m => m.answer);
+    const choicesHtml = `<b>Match Choices (Select A–E for each item below):</b>` +
+        currentSet.matchChoices.map(c => `<div>${c}</div>`).join('');
+    document.getElementById('matchChoicesBox').innerHTML = choicesHtml;
+
     let html = '';
     currentSet.match.forEach((item, idx) => {
         html += `<div class="question-box">
             <div class="match-row">
-                <span>${idx+11}. ${item.left}</span>
-                <select name="match_${idx}">
-                    <option value="">-- Select Match --</option>`;
-        choices.forEach((c, cIdx) => {
-            html += `<option value="${c}">${String.fromCharCode(65+cIdx)}. ${c}</option>`;
+                <div class="match-label">Q${idx+11}. ${item.left}</div>
+                <div class="match-radios">`;
+        ['A','B','C','D','E'].forEach(letter => {
+            html += `<label><input type="radio" name="match_${idx}" value="${letter}"> ${letter}</label>`;
         });
-        html += `</select></div></div>`;
+        html += `</div></div></div>`;
     });
     document.getElementById('match-container').innerHTML = html;
 }
@@ -389,7 +475,7 @@ function showSection(idx) {
     if (idx === 2) {
         navBtn.innerText = "Submit Final Exam ✅";
         navBtn.style.background = "#dc3545";
-        navBtn.onclick = submitExam;
+        navBtn.onclick = openConfirmModal;
     } else {
         navBtn.innerText = "Next Section ➔";
         navBtn.style.background = "#007bff";
@@ -406,61 +492,124 @@ function clearSection() {
     if (currentSection === 0) {
         document.querySelectorAll('input[name^="mcq_"]').forEach(el => el.checked = false);
     } else if (currentSection === 1) {
-        document.querySelectorAll('select[name^="match_"]').forEach(el => el.value = "");
+        document.querySelectorAll('input[name^="match_"]').forEach(el => el.checked = false);
     } else if (currentSection === 2) {
         document.querySelectorAll('input[name^="tf_"]').forEach(el => el.checked = false);
     }
-    alert("इस section के सभी selected answers clear कर दिए गए हैं।");
+    showToast("All selected answers in this section have been cleared.");
 }
 
-function submitExam() {
-    if (!confirm("क्या आप निश्चित रूप से Final Submit करना चाहते हैं? इसके बाद बदलाव नहीं हो सकेगा।")) return;
+function openConfirmModal() {
+    document.getElementById('confirm-modal').style.display = 'flex';
+}
 
+function closeConfirmModal() {
+    document.getElementById('confirm-modal').style.display = 'none';
+}
+
+function collectAnswersAndScore() {
     const answers = { mcq: [], match: [], tf: [] };
-
-    currentSet.mcq.forEach((_, i) => {
-        const el = document.querySelector(`input[name="mcq_${i}"]:checked`);
-        answers.mcq.push(el ? parseInt(el.value) : null);
-    });
-    currentSet.match.forEach((_, i) => {
-        const el = document.querySelector(`select[name="match_${i}"]`);
-        answers.match.push(el ? el.value : null);
-    });
-    currentSet.tf.forEach((_, i) => {
-        const el = document.querySelector(`input[name="tf_${i}"]:checked`);
-        answers.tf.push(el ? (el.value === 'true') : null);
-    });
-
     let score = 0;
-    currentSet.mcq.forEach((item, i) => { if (answers.mcq[i] === item.a) score++; });
-    currentSet.match.forEach((item, i) => { if (answers.match[i] === item.answer) score++; });
-    currentSet.tf.forEach((item, i) => { if (answers.tf[i] === item.a) score++; });
+
+    currentSet.mcq.forEach((item, i) => {
+        const el = document.querySelector(`input[name="mcq_${i}"]:checked`);
+        const val = el ? parseInt(el.value) : null;
+        answers.mcq.push(val);
+        if (val === item.a) score++;
+    });
+
+    currentSet.match.forEach((item, i) => {
+        const el = document.querySelector(`input[name="match_${i}"]:checked`);
+        const val = el ? el.value : null;
+        answers.match.push(val);
+        if (val === item.answer) score++;
+    });
+
+    currentSet.tf.forEach((item, i) => {
+        const el = document.querySelector(`input[name="tf_${i}"]:checked`);
+        const val = el ? (el.value === 'true') : null;
+        answers.tf.push(val);
+        if (val === item.a) score++;
+    });
+
+    return { answers, score };
+}
+
+function sendToGoogleSheet(payload) {
+    const jsonStr = JSON.stringify(payload);
+    // Best effort for background/hidden state
+    if (navigator.sendBeacon) {
+        try {
+            const blob = new Blob([jsonStr], { type: 'text/plain;charset=utf-8' });
+            navigator.sendBeacon(GOOGLE_SCRIPT_URL, blob);
+        } catch (e) {}
+    }
+    // Also keepalive fetch fallback
+    try {
+        fetch(GOOGLE_SCRIPT_URL, {
+            method: 'POST',
+            mode: 'no-cors',
+            keepalive: true,
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: jsonStr
+        }).catch(() => {});
+    } catch (e) {}
+}
+
+function confirmFinalSubmit() {
+    closeConfirmModal();
+    if (!examActive || isSubmitting) return;
+    submitExamInternal(false, []);
+}
+
+// AUTO-SUBMIT ON VIOLATION
+function autoSubmitForViolation(reason) {
+    if (!examActive || isSubmitting) return;
+    violations++;
+    violationReasons.push(reason);
+
+    const lockEl = document.getElementById('security-lock');
+    document.getElementById('lock-reason').innerText =
+        `Security Violation Detected: ${reason} (Violations: ${violations}). Your exam is being auto-submitted and locked immediately.`;
+    lockEl.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+
+    submitExamInternal(true, violationReasons);
+}
+
+function submitExamInternal(isAuto, reasons) {
+    isSubmitting = true;
+    examActive = false;
+
+    const { answers, score } = collectAnswersAndScore();
 
     const payload = {
         student: studentData,
         score: score,
         total: 20,
         violations: violations,
+        autoSubmitted: !!isAuto,
+        violationReasons: reasons || [],
         answers: answers,
         submittedAt: new Date().toISOString()
     };
 
     localStorage.setItem('attempted_' + studentData.roll.toLowerCase(), 'true');
-    examActive = false;
 
-    fetch(GOOGLE_SCRIPT_URL, {
-        method: 'POST',
-        mode: 'no-cors',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(payload)
-    }).finally(() => showSubmitScreen());
-}
+    sendToGoogleSheet(payload);
 
-function showSubmitScreen() {
-    document.getElementById('quiz-screen').classList.add('hidden');
-    document.getElementById('submit-screen').classList.remove('hidden');
-    document.getElementById('watermark').style.display = 'none';
-    if (document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+    if (isAuto) {
+        // Keep permanent lock overlay on top; also hide quiz container behind it
+        document.getElementById('quiz-screen').classList.add('hidden');
+        document.getElementById('submit-screen').classList.add('hidden');
+        document.getElementById('watermark').style.display = 'none';
+        document.getElementById('security-lock').style.display = 'flex';
+    } else {
+        document.getElementById('quiz-screen').classList.add('hidden');
+        document.getElementById('submit-screen').classList.remove('hidden');
+        document.getElementById('watermark').style.display = 'none';
+        if (document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+    }
 }
 </script>
 </body>
