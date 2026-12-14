@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Semester 5 Exam</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #f4f4f9; margin: 0; padding: 15px; user-select: none; -webkit-user-select: none; }
+        .container { max-width: 600px; margin: auto; background: white; padding: 20px; border-radius: 10px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+        h2, h3 { text-align: center; color: #333; }
+        .input-group { margin-bottom: 15px; }
+        .input-group label { display: block; margin-bottom: 5px; font-weight: bold; }
+        .input-group input, .input-group select { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 5px; font-size: 16px; box-sizing: border-box; }
+        .btn { width: 100%; padding: 15px; background: #28a745; color: white; border: none; border-radius: 5px; font-size: 18px; cursor: pointer; margin-top: 10px; font-weight: bold;}
+        .btn:hover { background: #218838; }
+        .btn-nav { background: #007bff; margin-top: 20px; }
+        .btn-clear { background: #ffc107; color: #333; margin-top: 10px; }
+        .question-box { margin-bottom: 20px; padding: 15px; border-left: 4px solid #007bff; background: #f9f9f9; }
+        .question-box p { font-weight: bold; margin-top: 0; }
+        .option { display: flex; align-items: center; margin-bottom: 10px; }
+        .option input { margin-right: 10px; transform: scale(1.5); }
+        .hidden { display: none; }
+        .match-item { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .match-item span { flex: 1; font-size: 14px; }
+        .match-item select { width: 45%; padding: 5px; border-radius: 5px; font-size: 14px; }
+        .header-info { font-size: 14px; color: #555; text-align: center; margin-bottom: 15px; }
+    </style>
+</head>
+<body oncontextmenu="return false;">
+
+<div class="container" id="profile-screen">
+    <h2>Student Profiling</h2>
+    <div class="input-group">
+        <label>Full Name:</label>
+        <input type="text" id="studentName" required>
+    </div>
+    <div class="input-group">
+        <label>Roll Number:</label>
+        <input type="text" id="rollNo" required>
+    </div>
+    <div class="input-group">
+        <label>Semester:</label>
+        <input type="text" value="5th" disabled>
+    </div>
+    <div class="input-group">
+        <label>Batch (Select Batch 1 or 2):</label>
+        <select id="studentBatch">
+            <option value="SetA">Batch 1 (Set A)</option>
+            <option value="SetB">Batch 2 (Set B)</option>
+        </select>
+    </div>
+    <button class="btn" onclick="startExam()">Start Exam</button>
+</div>
+
+<div class="container hidden" id="quiz-screen">
+    <div class="header-info" id="headerInfo"></div>
+    
+    <!-- MCQ Section -->
+    <div id="section-mcq" class="section">
+        <h3>Section 1: Multiple Choice Questions</h3>
+        <div id="mcq-container"></div>
+    </div>
+
+    <!-- True/False Section -->
+    <div id="section-tf" class="section hidden">
+        <h3>Section 2: True or False</h3>
+        <div id="tf-container"></div>
+    </div>
+
+    <!-- Match Section -->
+    <div id="section-match" class="section hidden">
+        <h3>Section 3: Match the Following</h3>
+        <div id="match-container"></div>
+    </div>
+
+    <!-- Navigation -->
+    <button class="btn btn-clear" onclick="clearSection()">Clear Current Section Answers</button>
+    <button class="btn btn-nav" id="navBtn" onclick="nextSection()">Next Section</button>
+</div>
+
+<div class="container hidden" id="submit-screen">
+    <h2>Exam Submitted Successfully!</h2>
+    <p style="text-align: center; color: green; font-size: 18px; font-weight: bold;">Your responses have been recorded.</p>
+    <p style="text-align: center;">Do not close this window until invigilator asks you to exit.</p>
+</div>
+
+<script>
+    // --- ANTI-CHEAT: DISABLE COPY, PASTE, TAB SWITCH ---
+    document.addEventListener('copy', e => e.preventDefault());
+    document.addEventListener('cut', e => e.preventDefault());
+    document.addEventListener('paste', e => e.preventDefault());
+    
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+            alert("WARNING: Screen switching is disabled. Your activity is being monitored.");
+        }
+    });
+
+    // --- QUESTION BANKS (Set A & Set B) ---
+    const db = {
+        SetA: {
+            mcq: [
+                { q: "What is the minimum percentage of fruit juice required in Lime/Lemon RTS?", o: ["10%", "5%", "15%", "20%"], a: 1 },
+                { q: "What is the minimum TSS for Squash?", o: ["30%", "40%", "55%", "65%"], a: 1 },
+                { q: "Which enzyme is commonly used as an indicator for adequate blanching?", o: ["Amylase", "Peroxidase", "Protease", "Lipase"], a: 1 },
+                { q: "The D-value is the time required to reduce the microbial population by:", o: ["90%", "99%", "99.9%", "100%"], a: 0 },
+                { q: "Mango Nectar must contain a minimum of what percentage of fruit content?", o: ["10%", "15%", "20%", "40%"], a: 2 },
+                { q: "Which chemical is commonly used in blanching water to prevent browning?", o: ["Sodium Chloride", "Ascorbic Acid", "Sodium Benzoate", "Potassium Nitrate"], a: 1 },
+                { q: "The 12D concept is specifically used for sterilization of:", o: ["Salmonella", "Clostridium botulinum", "E. coli", "Listeria"], a: 1 },
+                { q: "F0 value refers to the equivalent time at what reference temperature?", o: ["100°C", "115°C", "121°C", "135°C"], a: 2 },
+                { q: "A Fruit Drink must have a minimum TSS of:", o: ["10%", "15%", "20%", "25%"], a: 0 },
+                { q: "What is the standard HTST pasteurization temperature and time?", o: ["63°C for 30 min", "72°C for 15 sec", "121°C for 15 min", "100°C for 5 min"], a: 1 }
+            ],
+            tf: [
+                { q: "Crush must contain a minimum of 25% fruit juice.", a: true },
+                { q: "Sterilization kills all microorganisms including bacterial spores.", a: true },
+                { q: "The Z-value represents the temperature change required to change the D-value by a factor of 100.", a: false },
+                { q: "Cordial is a clear product free from cellular matter.", a: true },
+                { q: "Pasteurization is a process that uses dry heat.", a: false }
+            ],
+            match: [
+                { q: "Squash", a: "40% TSS" },
+                { q: "Cordial", a: "30% TSS" },
+                { q: "Pineapple Nectar", a: "40% Fruit Content" },
+                { q: "D-Value", a: "Time for 1 log reduction" },
+                { q: "Thermal Death Point", a: "Lowest temp to kill in 10 mins" }
+            ]
+        },
+        SetB: {
+            mcq: [
+                { q: "Other Beverages/Drinks (except Lime/Lemon) must contain min fruit content of:", o: ["5%", "10%", "15%", "20%"], a: 1 },
+                { q: "What is the minimum TSS for Fruit Syrup / Sharbat?", o: ["40%", "55%", "65%", "70%"], a: 2 },
+                { q: "What is the standard LTLT pasteurization temperature and time?", o: ["63°C for 30 min", "72°C for 15 sec", "121°C for 15 min", "100°C for 5 min"], a: 0 },
+                { q: "The Z-value is the temperature change required to reduce the D-value by:", o: "10 times", o2: "", o: ["2 times", "10 times", "100 times", "1/10th"], a: 1 },
+                { q: "Orange Nectar must contain a minimum of what percentage of fruit content?", o: ["10%", "20%", "30%", "40%"], a: 3 },
+                { q: "Which of the following is a chemical method used in blanching?", o: ["Adding sugar", "Adding sulfites", "Adding salt", "Adding spices"], a: 1 },
+                { q: "What is the reference temperature for calculating F-value in canning?", o: ["100°C", "110°C", "121°C", "130°C"], a: 2 },
+                { q: "The purpose of blanching is primarily to:", o: ["Cook the food", "Inactivate enzymes", "Sterilize the food", "Add color"], a: 1 },
+                { q: "Fruit Syrup/Sharbat made from dry fruits must contain a minimum of what percentage of dry fruits?", o: ["5%", "10%", "15%", "20%"], a: 1 },
+                { q: "Thermal Death Time (TDT) curve is plotted between:", o: ["Log time vs Temp", "Time vs Temp", "Temp vs Z-value", "Log D vs Temp"], a: 0 }
+            ],
+            tf: [
+                { q: "Squash must contain a minimum of 25% fruit juice.", a: true },
+                { q: "Cordial must contain a minimum of 10% fruit juice.", a: false },
+                { q: "Autoclaving uses moist heat under pressure for sterilization.", a: true },
+                { q: "F0 value is the equivalent time at 121°C.", a: true },
+                { q: "Blanching is a process of sterilization.", a: false }
+            ],
+            match: [
+                { q: "Crush", a: "55% TSS" },
+                { q: "Fruit Drink", a: "10% Fruit Content" },
+                { q: "Grapefruit Nectar", a: "20% Fruit Content" },
+                { q: "Z-Value", a: "Temp for 1 log D-value change" },
+                { q: "12D Concept", a: "Clostridium botulinum spores" }
+            ]
+        }
+    };
+
+    // --- EXAM LOGIC ---
+    let currentSet = null;
+    let studentData = {};
+    let currentSection = 0; // 0: MCQ, 1: TF, 2: Match
+    const sections = ['section-mcq', 'section-tf', 'section-match'];
+
+    // Check if student already attempted (prevents refresh/re-open)
+    function checkAttempt(roll) {
+        if (localStorage.getItem('attempted_' + roll)) {
+            document.body.innerHTML = "<div style='text-align:center; padding:50px;'><h2>Access Denied</h2><p>This Roll Number has already submitted the exam. Multiple attempts are not allowed.</p></div>";
+            return true;
+        }
+        return false;
+    }
+
+    function startExam() {
+        const name = document.getElementById('studentName').value.trim();
+        const roll = document.getElementById('rollNo').value.trim();
+        const batch = document.getElementById('studentBatch').value;
+
+        if (!name || !roll) {
+            alert("Please enter both Name and Roll Number.");
+            return;
+        }
+
+        if (checkAttempt(roll)) return;
+
+        studentData = { name: name, roll: roll, batch: batch };
+        currentSet = db[batch];
+        document.getElementById('headerInfo').innerText = `Name: ${name} | Roll: ${roll} | ${batch}`;
+        
+        document.getElementById('profile-screen').classList.add('hidden');
+        document.getElementById('quiz-screen').classList.remove('hidden');
+
+        loadMCQ();
+        loadTF();
+        loadMatch();
+        showSection(0);
+    }
+
+    function loadMCQ() {
+        let html = '';
+        currentSet.mcq.forEach((item, index) => {
+            html += `<div class="question-box"><p>Q${index + 1}. ${item.q}</p>`;
+            item.o.forEach((opt, i) => {
+                html += `<label class="option"><input type="radio" name="mcq_${index}" value="${i}"> ${opt}</label>`;
+            });
+            html += `</div>`;
+        });
+        document.getElementById('mcq-container').innerHTML = html;
+    }
+
+    function loadTF() {
+        let html = '';
+        currentSet.tf.forEach((item, index) => {
+            html += `<div class="question-box"><p>Q${index + 11}. ${item.q}</p>
+            <label class="option"><input type="radio" name="tf_${index}" value="true"> True</label>
+            <label class="option"><input type="radio" name="tf_${index}" value="false"> False</label>
+            </div>`;
+        });
+        document.getElementById('tf-container').innerHTML = html;
+    }
+
+    function loadMatch() {
+        let html = '';
+        // Create a dummy array of all match answers for options
+        let allOptions = currentSet.match.map(m => m.a).sort();
+        
+        currentSet.match.forEach((item, index) => {
+            html += `<div class="question-box">
+                <div class="match-item">
+                    <span>${index + 16}. <b>${item.q}</b></span>
+                    <select name="match_${index}">
+                        <option value="">-- Select --</option>`;
+            allOptions.forEach(opt => {
+                html += `<option value="${opt}">${opt}</option>`;
+            });
+            html += `</select></div></div>`;
+        });
+        document.getElementById('match-container').innerHTML = html;
+    }
+
+    function showSection(index) {
+        sections.forEach((sec, i) => {
+            document.getElementById(sec).classList.add('hidden');
+        });
+        document.getElementById(sections[index]).classList.remove('hidden');
+        currentSection = index;
+        
+        const navBtn = document.getElementById('navBtn');
+        if (index === 2) {
+            navBtn.innerText = "Submit Final Exam";
+            navBtn.style.background = "#dc3545";
+            navBtn.setAttribute('onclick', 'submitExam()');
+        } else {
+            navBtn.innerText = "Next Section";
+            navBtn.style.background = "#007bff";
+            navBtn.setAttribute('onclick', 'nextSection()');
+        }
+        window.scrollTo(0, 0);
+    }
+
+    function nextSection() {
+        if (currentSection < 2) {
+            showSection(currentSection + 1);
+        }
+    }
+
+    function clearSection() {
+        if (currentSection === 0) {
+            document.querySelectorAll('input[name^="mcq_"]').forEach(el => el.checked = false);
+        } else if (currentSection === 1) {
+            document.querySelectorAll('input[name^="tf_"]').forEach(el => el.checked = false);
+        } else if (currentSection === 2) {
+            document.querySelectorAll('select[name^="match_"]').forEach(el => el.value = "");
+        }
+        alert("Answers for this section have been cleared.");
+    }
+
+    function submitExam() {
+        if(confirm("Are you sure you want to submit? You cannot change your answers after this.")) {
+            // Gather data
+            let finalData = {
+                student: studentData,
+                answers: {
+                    mcq: [], tf: [], match: []
+                }
+            };
+
+            currentSet.mcq.forEach((_, i) => {
+                let val = document.querySelector(`input[name="mcq_${i}"]:checked`);
+                finalData.answers.mcq.push(val ? parseInt(val.value) : null);
+            });
+
+            currentSet.tf.forEach((_, i) => {
+                let val = document.querySelector(`input[name="tf_${i}"]:checked`);
+                finalData.answers.tf.push(val ? (val.value === "true") : null);
+            });
+
+            currentSet.match.forEach((_, i) => {
+                let val = document.querySelector(`select[name="match_${i}"]`).value;
+                finalData.answers.match.push(val || null);
+            });
+
+            // ANTI-CHEAT: Mark this roll number as attempted in local storage
+            localStorage.setItem('attempted_' + studentData.roll, 'true');
+            
+            // For now, we log to console and show submit screen (In real scenario, this data goes to a server or sheet)
+            console.log("Submitted Data:", finalData);
+            
+            // **IMPORTANT**: Since GitHub Pages is static, to save data you need a backend. 
+            // We will use a free Google Apps Script Webhook or similar in the next step.
+            // For now, show the submit screen.
+            
+            document.getElementById('quiz-screen').classList.add('hidden');
+            document.getElementById('submit-screen').classList.remove('hidden');
+        }
+    }
+</script>
+</body>
+</html>
