@@ -1,0 +1,9 @@
+{
+  "name": "Semester 5 Food Tech Exam",
+  "short_name": "Sem5 Exam",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#007bff"
+}
