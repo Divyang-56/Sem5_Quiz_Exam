@@ -76,11 +76,11 @@
             display: none;
         }
         #security-lock {
-            position: fixed; inset: 0; background: rgba(160, 0, 0, 0.98); color: #fff;
+            position: fixed; inset: 0; background: rgba(150, 0, 0, 0.99); color: #fff;
             z-index: 10000; display: none; flex-direction: column;
             align-items: center; justify-content: center; text-align: center; padding: 25px;
         }
-        #security-lock h2 { color: #fff; }
+        #security-lock h2 { color: #fff; font-size: 24px; margin-bottom: 10px; }
         #security-lock p { font-size: 16px; line-height: 1.5; max-width: 450px; }
         #confirm-modal {
             position: fixed; inset: 0; background: rgba(0,0,0,0.75); color: #222;
@@ -105,14 +105,14 @@
 
 <div class="watermark" id="watermark">EXAM LOCKED</div>
 
-<!-- PERMANENT AUTO-SUBMIT LOCK OVERLAY -->
+<!-- PERMANENT AUTO-SUBMIT LOCK OVERLAY (NO RESUME) -->
 <div id="security-lock">
-    <h2>⛔ EXAM AUTO-SUBMITTED</h2>
-    <p id="lock-reason">Security violation detected. Your exam is being submitted and locked immediately.</p>
-    <p>Multiple attempts or re-entry are not permitted. Please wait for invigilator instructions.</p>
+    <h2>⛔ EXAM LOCKED & AUTO-SUBMITTED</h2>
+    <p id="lock-reason">Security violation detected. Your exam has been automatically submitted and permanently locked.</p>
+    <p>Multiple attempts or re-entry are not allowed. Please wait for invigilator instructions.</p>
 </div>
 
-<!-- IN-PAGE SUBMIT CONFIRM MODAL (No native confirm popup) -->
+<!-- IN-PAGE SUBMIT CONFIRM MODAL -->
 <div id="confirm-modal">
     <div class="confirm-box">
         <h3>Final Submit Confirmation</h3>
@@ -178,7 +178,7 @@
     <button class="btn btn-nav" id="navBtn" onclick="nextSection()">Next Section ➔</button>
 </div>
 
-<!-- SUBMIT SCREEN -->
+<!-- MANUAL SUBMIT SCREEN -->
 <div class="container hidden" id="submit-screen">
     <h2>✅ Exam Submitted</h2>
     <p style="text-align:center; color:green; font-weight:bold; font-size:17px;">
@@ -194,6 +194,7 @@ const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxio0wlBZnBeV
 // ================= ANTI-CHEAT STATE =================
 let examActive = false;
 let isSubmitting = false;
+let gracePeriod = false;
 let violations = 0;
 let violationReasons = [];
 let enteredFullscreen = false;
@@ -203,34 +204,35 @@ const fullscreenSupported = !!(
     document.documentElement.webkitRequestFullscreen
 );
 
-// Prevent copy/paste/context menu
+// Prevent copy/paste/context/selection
 document.addEventListener('copy', e => e.preventDefault());
 document.addEventListener('cut', e => e.preventDefault());
 document.addEventListener('paste', e => e.preventDefault());
 document.addEventListener('selectstart', e => e.preventDefault());
 
-// Restricted keys -> immediate auto-submit
+// Restricted keys
 document.addEventListener('keydown', function(e) {
+    if (!examActive || gracePeriod) return;
     if (['F12','PrintScreen'].includes(e.key) ||
         (e.ctrlKey && ['c','v','p','s','u'].includes(e.key.toLowerCase())) ||
         (e.ctrlKey && e.shiftKey && ['i','j','c'].includes(e.key.toLowerCase()))) {
         e.preventDefault();
-        if (examActive) autoSubmitForViolation("Restricted key press detected.");
+        autoSubmitForViolation("Restricted key press detected.");
     }
 });
 
-// Screen toggle / tab switch / app background -> immediate auto-submit
+// Screen toggle / tab switch / app background
 document.addEventListener('visibilitychange', () => {
-    if (examActive && document.hidden) {
+    if (examActive && !gracePeriod && document.hidden) {
         autoSubmitForViolation("Screen switch / Tab switch / App background detected.");
     }
 });
 
-// Leaving exam window / notification shade / app switch
+// Window blur (app switch / notification shade / leaving window)
 window.addEventListener('blur', () => {
-    if (!examActive || isSubmitting) return;
+    if (!examActive || isSubmitting || gracePeriod) return;
     setTimeout(() => {
-        if (examActive && !document.hasFocus() && !document.hidden) {
+        if (examActive && !gracePeriod && !document.hasFocus() && !document.hidden) {
             autoSubmitForViolation("Window focus lost / left exam window.");
         }
     }, 250);
@@ -239,9 +241,10 @@ window.addEventListener('blur', () => {
 // Split-screen / multi-window detection
 let resizeTimer = null;
 window.addEventListener('resize', () => {
-    if (!examActive || isSubmitting) return;
+    if (!examActive || isSubmitting || gracePeriod) return;
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
+        if (!examActive || gracePeriod) return;
         const w = window.innerWidth;
         const h = window.innerHeight;
         if ((w < 420 && h < 450) || (h < 380 && w < 800)) {
@@ -250,9 +253,9 @@ window.addEventListener('resize', () => {
     }, 250);
 });
 
-// Fullscreen exit detection (Android/Desktop; iOS doesn't support document fullscreen)
+// Fullscreen exit detection
 function checkFullscreenExit() {
-    if (!examActive || !enteredFullscreen || !fullscreenSupported) return;
+    if (!examActive || !enteredFullscreen || gracePeriod || !fullscreenSupported) return;
     const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
     if (!fsEl) {
         autoSubmitForViolation("Fullscreen mode exited.");
@@ -261,17 +264,17 @@ function checkFullscreenExit() {
 document.addEventListener('fullscreenchange', checkFullscreenExit);
 document.addEventListener('webkitfullscreenchange', checkFullscreenExit);
 
-// Back button block + auto-submit
+// Back button
 window.addEventListener('popstate', () => {
-    if (examActive) {
+    if (examActive && !gracePeriod) {
         history.pushState(null, '', location.href);
         autoSubmitForViolation("Back button / navigation attempt detected.");
     }
 });
 
-// Page reload / close attempt
+// Page reload/close
 window.addEventListener('pagehide', () => {
-    if (examActive && !isSubmitting) {
+    if (examActive && !isSubmitting && !gracePeriod) {
         autoSubmitForViolation("Page close / reload attempt detected.");
     }
 });
@@ -289,8 +292,8 @@ function requestFullscreenLock() {
     } catch (err) {}
 }
 
-// ================= QUESTION BANK (SET A & SET B) =================
-// 100% English. Mix of Beverage Standards & Thermal Processing. No Barley Water.
+// ================= QUESTION BANK (100% ENGLISH) =================
+// Set A & Set B | 10 MCQ + 5 Match + 5 TF | Beverage + Thermal Mix | No Barley Water
 const db = {
     SetA: {
         mcq: [
@@ -367,7 +370,7 @@ const db = {
 // ================= EXAM STATE & LOGIC =================
 let currentSet = null;
 let studentData = {};
-let currentSection = 0; // 0=MCQ, 1=Match, 2=TF
+let currentSection = 0;
 const sections = ['section-mcq', 'section-match', 'section-tf'];
 const sectionNames = ['Multiple Choice Questions', 'Match the Following', 'True / False'];
 
@@ -398,13 +401,9 @@ function startExam() {
 
     studentData = { name, roll, batch };
     currentSet = db[batch];
-    examActive = true;
 
     document.getElementById('watermark').innerText = `${name} | ${roll} | ${batch}`;
     document.getElementById('headerInfo').innerText = `Name: ${name} | Roll: ${roll} | ${batch}`;
-
-    requestFullscreenLock();
-    history.pushState(null, '', location.href);
 
     document.getElementById('profile-screen').classList.add('hidden');
     document.getElementById('quiz-screen').classList.remove('hidden');
@@ -413,6 +412,16 @@ function startExam() {
     loadMatch();
     loadTF();
     showSection(0);
+
+    // Start grace period so fullscreen request doesn't trigger false violation
+    gracePeriod = true;
+    requestFullscreenLock();
+    history.pushState(null, '', location.href);
+
+    setTimeout(() => {
+        gracePeriod = false;
+        examActive = true;
+    }, 2500);
 }
 
 function showToast(msg) {
@@ -537,14 +546,12 @@ function collectAnswersAndScore() {
 
 function sendToGoogleSheet(payload) {
     const jsonStr = JSON.stringify(payload);
-    // Best effort for background/hidden state
     if (navigator.sendBeacon) {
         try {
             const blob = new Blob([jsonStr], { type: 'text/plain;charset=utf-8' });
             navigator.sendBeacon(GOOGLE_SCRIPT_URL, blob);
         } catch (e) {}
     }
-    // Also keepalive fetch fallback
     try {
         fetch(GOOGLE_SCRIPT_URL, {
             method: 'POST',
@@ -558,19 +565,18 @@ function sendToGoogleSheet(payload) {
 
 function confirmFinalSubmit() {
     closeConfirmModal();
-    if (!examActive || isSubmitting) return;
+    if (isSubmitting) return;
     submitExamInternal(false, []);
 }
 
-// AUTO-SUBMIT ON VIOLATION
 function autoSubmitForViolation(reason) {
-    if (!examActive || isSubmitting) return;
+    if (isSubmitting) return;
     violations++;
     violationReasons.push(reason);
 
     const lockEl = document.getElementById('security-lock');
     document.getElementById('lock-reason').innerText =
-        `Security Violation Detected: ${reason} (Violations: ${violations}). Your exam is being auto-submitted and locked immediately.`;
+        `Security Violation Detected: ${reason} (Total Violations: ${violations}). Your exam has been automatically submitted and permanently locked.`;
     lockEl.style.display = 'flex';
     document.body.style.overflow = 'hidden';
 
@@ -580,6 +586,7 @@ function autoSubmitForViolation(reason) {
 function submitExamInternal(isAuto, reasons) {
     isSubmitting = true;
     examActive = false;
+    gracePeriod = false;
 
     const { answers, score } = collectAnswersAndScore();
 
@@ -599,7 +606,6 @@ function submitExamInternal(isAuto, reasons) {
     sendToGoogleSheet(payload);
 
     if (isAuto) {
-        // Keep permanent lock overlay on top; also hide quiz container behind it
         document.getElementById('quiz-screen').classList.add('hidden');
         document.getElementById('submit-screen').classList.add('hidden');
         document.getElementById('watermark').style.display = 'none';
