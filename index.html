@@ -19,7 +19,7 @@
             position: fixed; top: 0; left: 0; width: 100%; height: 100%;
             pointer-events: none; z-index: 9999; opacity: 0.07;
             display: flex; align-items: center; justify-content: center;
-            font-size: 28px; font-weight: bold; color: #000;
+            font-size: 24px; font-weight: bold; color: #000;
             transform: rotate(-30deg); white-space: nowrap;
         }
         .container {
@@ -37,6 +37,7 @@
         .btn {
             width: 100%; padding: 14px; background: #28a745; color: #fff; border: none;
             border-radius: 6px; font-size: 17px; font-weight: bold; margin-top: 10px;
+            cursor: pointer;
         }
         .btn-nav { background: #007bff; }
         .btn-clear { background: #ffc107; color: #222; }
@@ -64,6 +65,7 @@
         #security-lock button {
             padding: 14px 28px; font-size: 16px; font-weight: bold; border: none;
             border-radius: 6px; margin-top: 20px; background: #fff; color: #b00000;
+            cursor: pointer;
         }
         .progress { text-align: center; font-size: 14px; margin-bottom: 12px; color: #444; font-weight: bold; }
     </style>
@@ -143,8 +145,7 @@
 
 <script>
 // ================= CONFIG =================
-// Step 3 me jo Google Apps Script URL milega, use yahan paste karo:
-const GOOGLE_SCRIPT_URL = "YOUR_GOOGLE_SCRIPT_URL_HERE";
+const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxio0wlBZnBeVlLGtvZeN1hSGlbaE2XngptP51oaw4X0gqfLdtxnU-9rbJR3dkXY7ElvA/exec";
 
 // ================= ANTI-CHEAT WEB LAYER =================
 let examActive = false;
@@ -156,7 +157,7 @@ document.addEventListener('paste', e => e.preventDefault());
 document.addEventListener('selectstart', e => e.preventDefault());
 
 document.addEventListener('keydown', function(e) {
-    if (['F12','PrintScreen'].includes(e.key) || 
+    if (['F12','PrintScreen'].includes(e.key) ||
         (e.ctrlKey && ['c','v','p','s','u'].includes(e.key.toLowerCase())) ||
         (e.ctrlKey && e.shiftKey && ['i','j','c'].includes(e.key.toLowerCase()))) {
         e.preventDefault();
@@ -184,7 +185,6 @@ window.addEventListener('resize', () => {
     if (!examActive) return;
     const w = window.innerWidth;
     const h = window.innerHeight;
-    // Split screen / multi-window heuristic on mobile
     if ((w < 420 && h < 450) || (h < 380 && w < 800)) {
         triggerViolation("Split-screen / multi-window detect हुआ।");
     }
@@ -248,7 +248,7 @@ const db = {
             { q: "Fruit Syrup/Fruit Sharbat में न्यूनतम 65% TSS और 25% fruit juice/puree होना चाहिए।", a: true },
             { q: "Blanching मुख्य रूप से enzymes को inactivate करने के लिए किया जाता है, sterilization के लिए नहीं।", a: true },
             { q: "Pasteurization में सभी bacterial spores पूरी तरह नष्ट हो जाते हैं।", a: false },
-            { q: "Z-value में 10°C की वृद्धि से D-value 10 गुना कम हो जाती है।", a: true }
+            { q: "Z-value वह तापमान वृद्धि है जिससे D-value 10 गुना कम हो जाती है।", a: true }
         ]
     },
     SetB: {
@@ -351,7 +351,6 @@ function loadMCQ() {
 }
 
 function loadMatch() {
-    // Collect all answers for dropdown choices
     const choices = currentSet.match.map(m => m.answer);
     let html = '';
     currentSet.match.forEach((item, idx) => {
@@ -432,7 +431,6 @@ function submitExam() {
         answers.tf.push(el ? (el.value === 'true') : null);
     });
 
-    // Auto-score calculation on client just to send compact result + raw answers to sheet
     let score = 0;
     currentSet.mcq.forEach((item, i) => { if (answers.mcq[i] === item.a) score++; });
     currentSet.match.forEach((item, i) => { if (answers.match[i] === item.answer) score++; });
@@ -447,21 +445,15 @@ function submitExam() {
         submittedAt: new Date().toISOString()
     };
 
-    // Lock local attempt immediately
     localStorage.setItem('attempted_' + studentData.roll.toLowerCase(), 'true');
     examActive = false;
 
-    if (GOOGLE_SCRIPT_URL && GOOGLE_SCRIPT_URL !== "YOUR_GOOGLE_SCRIPT_URL_HERE") {
-        fetch(GOOGLE_SCRIPT_URL, {
-            method: 'POST',
-            mode: 'no-cors',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-        }).finally(() => showSubmitScreen());
-    } else {
-        console.log("Payload (No URL set):", payload);
-        showSubmitScreen();
-    }
+    fetch(GOOGLE_SCRIPT_URL, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+    }).finally(() => showSubmitScreen());
 }
 
 function showSubmitScreen() {
